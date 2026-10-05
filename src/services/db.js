@@ -98,10 +98,34 @@ function esc(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
-/** Parse pipe-delimited sqlite3 CLI output into objects. */
+/**
+ * Parse pipe-delimited sqlite3 CLI output into objects.
+ *
+ * THE LINE TERMINATOR IS A UNIT, BECAUSE ON WINDOWS IT IS CRLF AND IT LANDS ON
+ * THE LAST COLUMN AND ON NOTHING ELSE.
+ * The packaged desktop app shells out to the bundled sqlite3.exe, which ends
+ * every row with "\r\n"; the Linux CLI this was written against ends them with
+ * a bare "\n", so the carriage return is invisible here and is not a difference
+ * anyone goes looking for. Splitting on "\n" alone leaves it welded to the end
+ * of each row — which is the LAST column, and the last physical column of
+ * every table in this schema is a flag. That is how `costumeOnly` reached the
+ * browser as "1\r", how it compared false while the database plainly held 1,
+ * and how the card's checkbox refused to stay ticked however the value was
+ * written. It is not cosmetic whitespace: it inverts stored data.
+ *
+ * A value that genuinely contains a trailing CR read back out of the database is
+ * normalised away by the same pass. That is the intended trade — the CR of a
+ * line terminator cannot be told apart from a CR that was really stored, and a
+ * stored CR is not data any column of this app can produce or use.
+ *
+ * ONLY THE CR IS REMOVED. Leading and trailing spaces inside a value are data,
+ * and a value carrying an embedded newline inside its quoted output is split
+ * exactly as it was before — the separator behaviour is deliberately untouched.
+ */
 function parseRows(output, columns) {
   if (!output) return [];
-  return output.split('\n')
+  return output.split(/\r?\n/)
+    .map(row => row.replace(/\r$/, ''))
     .map(row => row.split('|'))
     .map(values => {
       const obj = {};
@@ -122,7 +146,7 @@ async function queryAll(sql, columns, params) {
 /** Run a write statement and return the number of affected rows. */
 async function exec(sql) {
   const output = await runSql(`${sql} SELECT changes();`);
-  const lines = output.split('\n').filter(Boolean);
+  const lines = output.split(/\r?\n/).map(l => l.replace(/\r$/, '')).filter(Boolean);
   return parseInt(lines[lines.length - 1], 10) || 0;
 }
 

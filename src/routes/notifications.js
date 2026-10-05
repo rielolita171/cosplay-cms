@@ -3,7 +3,7 @@ const router = express.Router();
 const { spawn } = require('child_process');
 const { requireApiKey } = require('../middleware/apiKeyAuth');
 const { numberParam } = require('../services/sqlSafety');
-const { DB_FILE } = require('../services/db');
+const { DB_FILE, parseRows } = require('../services/db');
 const telegramConfig = require('../services/telegramConfig');
 
 // Execute SQL query helper
@@ -25,14 +25,10 @@ async function queryDb(sql) {
   });
 }
 
+// Parse pipe-delimited sqlite3 CLI output. See db.js parseRows, which owns the
+// split and the Windows sqlite3.exe CRLF row terminator.
 function parseSqlResult(output, columns) {
-  if (!output) return [];
-  return output.split('\n').map(row => {
-    const values = row.split('|');
-    const obj = {};
-    columns.forEach((col, i) => { obj[col] = values[i]; });
-    return obj;
-  });
+  return parseRows(output, columns);
 }
 
 // ============================================================================

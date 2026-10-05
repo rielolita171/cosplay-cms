@@ -3,7 +3,7 @@ const router = express.Router();
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 const { esc, textParam, textUpdate, idParam } = require('../services/sqlSafety');
-const { DB_FILE } = require('../services/db');
+const { DB_FILE, parseRows } = require('../services/db');
 
 // Column caps. These mirror what public/index.html already enforces on the prop
 // form (name 120, location 160, notes 2000) so the server is never stricter than
@@ -84,15 +84,11 @@ const PROP_COLUMNS = [
   'notes', 'imageUrls', 'createdAt', 'updatedAt', 'costumeName'
 ];
 
-// Parse SQLite output
+// Parse SQLite output — see db.js parseRows, which handles the Windows
+// sqlite3.exe CRLF row terminator. Six routes shared one copy of this split
+// before, and the desktop build shipped the broken one.
 function parseSqlResult(output, columns) {
-  if (!output) return [];
-  return output.split('\n').map(row => {
-    const values = row.split('|');
-    const obj = {};
-    columns.forEach((col, i) => { obj[col] = values[i]; });
-    return obj;
-  });
+  return parseRows(output, columns);
 }
 
 // ============================================================================

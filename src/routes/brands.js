@@ -15,7 +15,7 @@ const router = express.Router();
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 const { collapseWhitespace } = require('../services/sqlSafety');
-const { DB_FILE } = require('../services/db');
+const { DB_FILE, parseRows } = require('../services/db');
 
 
 // Execute SQL queries helper (same pattern as costumes.js / lenses.js)
@@ -42,15 +42,10 @@ async function queryDb(sql) {
 const BRAND_COLUMNS = ['id', 'name', 'nameLower', 'storeUrl', 'createdAt', 'updatedAt'];
 const BRAND_SELECT = `SELECT ${BRAND_COLUMNS.map(c => `"${c}"`).join(', ')} FROM "Brand"`;
 
-/** Parse pipe-delimited sqlite3 CLI output into objects. */
+/** Parse pipe-delimited sqlite3 CLI output into objects. See db.js parseRows,
+ *  which owns the split and the Windows CRLF row terminator. */
 function parseSqlResult(output, columns) {
-  if (!output) return [];
-  return output.split('\n').map(row => {
-    const values = row.split('|');
-    const obj = {};
-    columns.forEach((col, i) => { obj[col] = values[i]; });
-    return obj;
-  });
+  return parseRows(output, columns);
 }
 
 // ============================================================================

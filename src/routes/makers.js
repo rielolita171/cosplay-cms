@@ -28,7 +28,7 @@ const router = express.Router();
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 const { esc, textParam, textUpdate, idParam, enumParam, badRequest } = require('../services/sqlSafety');
-const { DB_FILE } = require('../services/db');
+const { DB_FILE, parseRows } = require('../services/db');
 
 // Column caps. These mirror what the Maker form in public/index.html enforces,
 // so the server is never stricter than the UI the user is typing into.
@@ -89,15 +89,10 @@ const MAKER_COLUMNS = [
   'createdAt', 'updatedAt'
 ];
 
-// Parse SQLite output — identical to the helper in props.js.
+// Parse SQLite output — db.js parseRows, which handles the Windows sqlite3.exe
+// CRLF row terminator that used to corrupt the last column of every row.
 function parseSqlResult(output, columns) {
-  if (!output) return [];
-  return output.split('\n').map(row => {
-    const values = row.split('|');
-    const obj = {};
-    columns.forEach((col, i) => { obj[col] = values[i]; });
-    return obj;
-  });
+  return parseRows(output, columns);
 }
 
 /**

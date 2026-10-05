@@ -3,7 +3,7 @@ const router = express.Router();
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 const { esc, enumParam, textParam, textUpdate, idParam, hexColorParam } = require('../services/sqlSafety');
-const { DB_FILE } = require('../services/db');
+const { DB_FILE, parseRows } = require('../services/db');
 
 // The five states a lens can be in. The GET / filter allowlists against this
 // list, and PUT validates against it too, so a status can never be written that
@@ -78,15 +78,11 @@ const LENS_COLUMNS = [
 // #RRGGBB pattern, which is exactly 7 characters by construction. See that
 // function for why the hex is allowlisted rather than escaped.
 
-// Parse SQLite output
+// Parse SQLite output — see db.js parseRows, which handles the Windows
+// sqlite3.exe CRLF row terminator. colorHex is the last physical column here —
+// ALTER-APPENDED, like costumeOnly — so it is the field that was corrupted.
 function parseSqlResult(output, columns) {
-  if (!output) return [];
-  return output.split('\n').map(row => {
-    const values = row.split('|');
-    const obj = {};
-    columns.forEach((col, i) => { obj[col] = values[i]; });
-    return obj;
-  });
+  return parseRows(output, columns);
 }
 
 // Check if lens is expiring soon (within 30 days)

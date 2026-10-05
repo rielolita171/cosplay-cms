@@ -3,7 +3,7 @@ const router = express.Router();
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 const { esc, enumParam, textParam, textUpdate, numberParam, idParam, collapseWhitespace } = require('../services/sqlSafety');
-const { DB_FILE } = require('../services/db');
+const { DB_FILE, parseRows } = require('../services/db');
 
 // Helper function to execute SQL queries
 async function queryDb(sql) {
@@ -103,18 +103,21 @@ function milestoneCompletionPercent(costume) {
   return Math.round((reached / MILESTONE_LADDER.length) * 100);
 }
 
-// Parse SQLite output into objects
+// Parse SQLite output into objects.
+//
+// This is db.js's parseRows, delegated to rather than re-copied, and that is the
+// whole point of the change. The packaged desktop app shells out to the bundled
+// sqlite3.exe, which ends every row with "\r\n" where the Linux CLI ends it with
+// a bare "\n". Splitting on "\n" alone left that carriage return welded to the
+// end of each row — which is the LAST column, and costumeOnly is last because
+// init_db.sql declares it last and ALTER TABLE appends it. The flag therefore
+// reached the browser as "1\r", compared false, and the Costume Ready checkbox
+// would not stay ticked even though the database plainly held 1. Six route
+// files each carried their own copy of that split, and six copies is six chances
+// to forget the one that actually ships. See parseRows() in db.js for why only
+// the CR is stripped there, and never a space.
 function parseSqlResult(output, columns) {
-  if (!output) return [];
-  const rows = output.split('\n');
-  return rows.map(row => {
-    const values = row.split('|');
-    const obj = {};
-    columns.forEach((col, i) => {
-      obj[col] = values[i];
-    });
-    return obj;
-  });
+  return parseRows(output, columns);
 }
 
 /**
