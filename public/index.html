@@ -13446,6 +13446,7 @@
         const remaining = Array.isArray(result.remaining) ? result.remaining.map(safeUrl).filter(Boolean) : null;
         if (remaining && remaining.length) {
           state.gallery = {
+            kind: g.kind,
             costumeId: g.costumeId,
             character: g.character,
             urls: remaining,
