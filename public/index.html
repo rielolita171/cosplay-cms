@@ -4893,6 +4893,25 @@
       // filterStatus because it means something different: status is the
       // collection's own lifecycle state, size is a property of the garment.
       filterSize: '',
+      // The filter each server-filtered tab's CURRENT ROWS were fetched under,
+      // one entry per tab, as a filterStamp(). Written by that tab's loader
+      // AFTER its response has landed, and read by nothing else but
+      // filterItems() -- to ask the only question that matters there, which is
+      // whether the rows on screen were fetched under the filter the controls
+      // are showing.
+      //
+      // PER TAB, not one shared value, because the filter bar is shared but the
+      // requests are not: a search typed on Props never reaches the costume
+      // query, so stamping the costume tab with it would claim a refetch that
+      // was never needed.
+      //
+      // Left EMPTY rather than seeded with the stamp of "no filter at all":
+      // absent means this tab has never completed a load, which is a different
+      // statement from "loaded with nothing applied", and only the second one
+      // has rows on screen that a clear could invalidate. Seeding it would cost
+      // a redundant request on the first visit to each tab, and would put a
+      // second copy of the stamp's shape here to keep in step with filterStamp.
+      servedFilters: {},
       // The two Reference Lists search boxes. Separate keys, not one shared
       // query, because Brand and Fandom are two independent lists and the user
       // filters one without narrowing the other. Each key is written by
@@ -5055,8 +5074,25 @@
 
     // SQLite INTEGER columns arrive as the STRING '0' / '1' over the CLI pipe and
     // the string '0' is truthy in JS, so every boolean must be coerced explicitly.
+    //
+    // WHITESPACE AND CONTROL CHARACTERS ARE TOLERATED, BECAUSE A SILENT "false"
+    // IS THE WORST ANSWER THIS FUNCTION CAN GIVE. The Windows desktop build
+    // shells out to sqlite3.exe, whose rows end in "\r\n", and the parser left
+    // the carriage return on the LAST column of each row — so every flag on the
+    // costume card arrived as "1\r" and read unticked. The parser no longer lets
+    // that through; this is the belt to its braces, because a flag that reads
+    // false while the database holds 1 is indistinguishable, to the user, from a
+    // write that silently failed. Only leading/trailing whitespace is forgiven:
+    // the accepted truthy SPELLINGS are unchanged, and anything else is still
+    // false, so a column that has become nonsense does not become true.
     function toBool(value) {
-      return value === 1 || value === '1' || value === true || value === 'true';
+      if (value === true) return true;
+      if (value === 1) return true;
+      if (typeof value === 'string') {
+        const s = value.replace(/^[\s\uFEFF]+|[\s\uFEFF]+$/g, '');
+        return s === '1' || s === 'true';
+      }
+      return false;
     }
 
     // SQLite NULLs come back as the literal string "NULL" through this stack.
@@ -6431,9 +6467,20 @@
       if (state.filterFandom) query.set('fandom', state.filterFandom);
       if (state.filterBrand) query.set('brand', state.filterBrand);
       if (state.filterSize) query.set('size', state.filterSize);
+      // THE STAMP IS TAKEN HERE, BEFORE THE AWAIT, because it has to describe
+      // THIS request. Reading state after the response would stamp it with
+      // whatever the user has typed since, which is how a stale grid gets
+      // certified as fresh.
+      const served = filterStamp();
       try {
         const data = await api('/api/costumes?' + query.toString());
         state.costumes = Array.isArray(data.costumes) ? data.costumes : [];
+        // These rows are now the answer to `served`, and filterItems() compares
+        // the two to decide whether anything has to be refetched. Only ever
+        // written from here, and only once a response has actually landed: a
+        // failed load left the previous rows on screen, so stamping it would
+        // hide exactly the staleness that needs another attempt.
+        state.servedFilters.costumes = served;
         state.costumes.forEach(seedImageCache);
         // The envelope the grid and the pager are both drawn from.
         state.paging.costumes = {
@@ -6542,9 +6589,14 @@
         query.set('page', String(state.pager.wishlist.page));
         query.set('limit', String(state.pager.wishlist.pageSize));
         if (state.filterQuery) query.set('search', state.filterQuery);
+        // The same stamp as loadCostumes(), and for the same reason: the rows
+        // that land are the answer to the filter in force when they were asked
+        // for, not to whatever is in the box when they arrive.
+        const served = filterStamp();
         const data = await api('/api/costumes?' + query.toString());
         adoptPaging('wishlist', data);
         state.wishlist = Array.isArray(data.costumes) ? data.costumes : [];
+        state.servedFilters.wishlist = served;
         state.wishlist.forEach(seedImageCache);
         // The counts arrive on this response too, and are authoritative in the
         // same way as the ones on the unfiltered response — both come from one
@@ -8987,6 +9039,38 @@
     }
 
     /**
+     * WHY the costume grid is empty, as copy the reader can act on.
+     *
+     * TWO STATES, ONE GRID. An empty collection and an empty RESULT are both an
+     * empty grid and they call for opposite reactions: one needs costumes added,
+     * the other needs a filter undone. A single "nothing matches" string is
+     * wrong for one of them and wrongest for the other — a collection of 87
+     * rows behind a filter that matches nothing would tell the reader to go and
+     * add some more, when the one thing missing is the undo button they are
+     * already holding.
+     *
+     * renderWishlist() has drawn this distinction for its own grid since it
+     * existed, because it has to: its rows arrive already filtered to
+     * WISHLIST, so an empty wishlist is a normal state rather than an absence.
+     * This is the same rule for the costumes grid, and it is only truthful
+     * because the empty grid can no longer be reached with filters that are not
+     * in effect — see the servedFilters check in filterItems().
+     */
+    function costumeEmptyState() {
+      return hasActiveCostumeFilters()
+        ? {
+            icon: '👘',
+            title: 'Nothing matches these filters',
+            text: 'Clear the filters above to see the whole collection again.'
+          }
+        : {
+            icon: '👘',
+            title: 'No costumes yet',
+            text: 'Add your first costume and it will appear here.'
+          };
+    }
+
+    /**
      * Render costume cards (or list rows — see the view branch below).
      *
      * @param {Array} items      the costume rows to draw
@@ -9005,11 +9089,7 @@
       const listView = currentView('costumes') === 'list';
       grid.classList.toggle('view-list', listView);
       if (!items || !items.length) {
-        renderEmptyState(target, Object.assign({
-          icon: '👘',
-          title: 'No costumes found',
-          text: 'Nothing matches the current search and filters.'
-        }, empty || {}));
+        renderEmptyState(target, Object.assign(costumeEmptyState(), empty || {}));
         return;
       }
 
@@ -10012,6 +10092,50 @@
       security: null
     };
 
+    /**
+     * Clear every costume filter, in the DOM and in `state`, in one place.
+     *
+     * BOTH HALVES, ALWAYS TOGETHER, because the control and the key are one
+     * value with two faces. Setting `searchInput.value = ''` in one place and
+     * `state.filterQuery = ''` in another is how the two drift apart: a
+     * programmatic reset fires no `input` event, so nothing re-reads the
+     * control afterwards, and a filter the user can no longer see goes on
+     * deciding which rows are drawn. Every reset -- the tab flip, the Clear
+     * button -- comes through here, which leaves filterItems() with exactly one
+     * thing to read and nothing to reconcile.
+     *
+     * Deliberately NOT restricted to the visible controls. A hidden select still
+     * holds its value, and filterItems() reads all five of these whatever the
+     * tab shows, so a value left under a hidden control would be applied on the
+     * next flip.
+     */
+    function resetFilterControls() {
+      ['search-input', 'status-filter', 'fandom-filter', 'brand-filter', 'size-filter'].forEach(id => {
+        const control = document.getElementById(id);
+        if (control) control.value = '';
+      });
+      state.filterQuery = '';
+      state.filterStatus = '';
+      state.filterFandom = '';
+      state.filterBrand = '';
+      state.filterSize = '';
+    }
+
+    /**
+     * The five costume filter keys as one comparable string.
+     *
+     * THE FINGERPRINT OF A REQUEST. loadCostumes() and loadWishlist() stamp the
+     * rows they bring back with it and filterItems() compares that against the
+     * live value, so "the grid does not match the controls" becomes a test
+     * rather than a thing to be spotted by eye. It must therefore name every
+     * key the request carries: a sixth filter added without being added here
+     * would be invisible to this check for exactly as long as nobody looked.
+     */
+    function filterStamp() {
+      return [state.filterQuery, state.filterStatus, state.filterFandom,
+        state.filterBrand, state.filterSize].join('\u0000');
+    }
+
     function syncFilterControls() {
       const config = FILTER_OPTIONS[state.currentTab];
       const statusSelect = document.getElementById('status-filter');
@@ -10051,9 +10175,11 @@
       }
       setFilterFieldVisible('field-search', true);
       searchInput.placeholder = config.placeholder;
-      searchInput.value = '';
-      state.filterStatus = '';
-      state.filterQuery = '';
+      // A tab switch is a clean slate. The controls and the five keys are one
+      // act and belong to one function, or the control and the key it feeds
+      // drift apart and the filter goes on applying invisibly -- see
+      // resetFilterControls().
+      resetFilterControls();
       // Fandom and Brand exist only on Costume. Props and Lenses have no such
       // column to narrow on, so a visible control there would be a filter that
       // silently does nothing -- worse than absent. The Clear button is
@@ -10063,12 +10189,6 @@
       setFilterFieldVisible('field-brand', onCostumes);
       setFilterFieldVisible('field-size', onCostumes);
       setFilterFieldVisible('field-clear', false);
-      // A tab switch is a clean slate: these keys are reset here for
-      // exactly the reason filterStatus/filterQuery above are,
-      // so leaving and returning to Costumes never resurrects a stale filter.
-      state.filterFandom = '';
-      state.filterBrand = '';
-      state.filterSize = '';
       // Rebuilt (and pruned) on EVERY tab, not just costumes, so the option
       // lists are already correct by the time the Costumes tab is shown again.
       syncFilterDimensionSelects();
@@ -10240,11 +10360,12 @@
     }
 
     function clearCostumeFilters() {
-      ['search-input', 'status-filter', 'fandom-filter', 'brand-filter', 'size-filter'].forEach(id => {
-        const control = document.getElementById(id);
-        if (control) control.value = '';
-      });
-      // filterItems(true) re-reads all four controls into state, re-renders, and
+      // The same helper the tab flip uses, because it is the same act: clearing
+      // the controls AND the keys they feed. Writing only the DOM here would
+      // lean on the filterItems(true) below to notice, and leaning on the next
+      // reader is how the two halves drifted apart in the first place.
+      resetFilterControls();
+      // filterItems(true) re-reads all five controls into state, re-renders, and
       // hides the button -- the same path a user takes clearing the search box
       // by hand, so there is exactly one way the filters are applied. The
       // `true` marks it as a user action: the costume list is filtered on the
@@ -10298,21 +10419,47 @@
       // box, and an undebounced request per character is a request storm
       // against a server that authenticates nobody.
       if (state.currentTab === 'costumes' || state.currentTab === 'wishlist') {
-        // `fromUser` is FALSE when switchTab() calls this to repaint after
-        // switching. A tab flip is not a filter change: the controls were just
-        // cleared by syncFilterControls(), the tab's own loader has already
-        // been kicked off, and resetting the page here would silently throw
-        // the user back to page 1 every time they looked at another tab and
-        // came back. Only a real edit to a control may move the page.
-        if (!fromUser) {
+        // SO THE QUESTION IS NOT "DID A PERSON DO THIS" BUT "DO THE ROWS ON
+        // SCREEN MATCH THE CONTROLS".
+        //
+        // The old test was the first one, and it was wrong, because the two
+        // come apart on a tab flip. syncFilterControls() clears every control
+        // on every flip, so a flip is routinely a filter change that carries no
+        // user gesture at all — and `!fromUser` then returned without asking
+        // for anything, leaving state.costumes as the answer to a filter that
+        // no longer existed anywhere on screen. Type "zzzz", watch the grid
+        // empty, flip to Props, flip back: the box is empty, the filters are
+        // empty, and the grid is still empty, because nothing ever refetched
+        // it. The filter was invisible rather than absent, which is the one
+        // failure a user cannot undo from where they are.
+        //
+        // state.servedFilters answers it instead: it is what the loaded rows
+        // were fetched under, written only by the loaders and only once a
+        // response has landed. An ABSENT stamp means no load has completed for
+        // this tab, so there is nothing on screen to be stale -- that is not the
+        // same answer as "served with no filter", and treating it as one would
+        // refetch the tab on every visit until its first response landed.
+        const served = state.servedFilters[state.currentTab];
+        const stale = served !== undefined && served !== filterStamp();
+        if (!fromUser && !stale) {
           if (state.searchTimer) { clearTimeout(state.searchTimer); state.searchTimer = null; }
           return;
         }
-        // A filter change invalidates the page number. Page 4 of the previous
+        // A filter CHANGE invalidates the page number. Page 4 of the previous
         // result set is meaningless against the new one, and the server would
-        // cheerfully return an empty page 4 for it.
-        state.pager[state.currentTab].page = 1;
-        if (state.searchTimer) clearTimeout(state.searchTimer);
+        // cheerfully return an empty page 4 for it. A flip that only cleared
+        // the filters does not: the reader was on page 3 of their collection
+        // before they looked away, and page 3 of the unfiltered collection is
+        // a page they can still read.
+        if (fromUser) state.pager[state.currentTab].page = 1;
+        if (state.searchTimer) { clearTimeout(state.searchTimer); state.searchTimer = null; }
+        // NO DEBOUNCE ON THE STALE PATH. There is no keystroke to coalesce
+        // there — one flip, one request — and the grid is wrong for as long as
+        // it is deferred, which is the whole complaint.
+        if (!fromUser) {
+          reloadTab(state.currentTab);
+          return;
+        }
         state.searchTimer = setTimeout(() => {
           state.searchTimer = null;
           reloadTab(state.currentTab);
