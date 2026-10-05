@@ -10,7 +10,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-CLI-003b57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![License](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](#license)
 [![No build step](https://img.shields.io/badge/build-none%20required-6f42c1?style=flat-square)](#running-it)
-[![Desktop](https://img.shields.io/badge/Release-v1.0.0-2ea44f?style=flat-square&logo=electron&logoColor=white)](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.0.0)
+[![Desktop](https://img.shields.io/badge/Release-v1.1.0-2ea44f?style=flat-square&logo=electron&logoColor=white)](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)
 
 [**Visit the project site →**](https://rielolita171.github.io/cosplay-cms/)
 
@@ -30,10 +30,9 @@ One Express server, one SQLite file, one self-contained HTML page. It runs three
 ways from **the same server code**: as a Node process, as a Docker container
 (**the primary target**), and as a packaged desktop app (Electron). The Windows
 installer is **released as
-[v1.0.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.0.0)** — see
-[`ELECTRON.md`](ELECTRON.md). **v1.1.0 is being prepared** and has no installer
-yet, so v1.0.0 is still the artifact you can download; what v1.1.0 changes is
-written down under "Release notes" below.
+[v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)** — see
+[`ELECTRON.md`](ELECTRON.md). v1.0.0 stays downloadable for anyone already on
+it; what v1.1.0 changed is written down under "Release notes" below.
 
 Seven tabs: Costumes, Props & Accessories, Contact Lenses, Maker Corner,
 Wishlist, Reference Lists and Settings. Cards or a sortable list view, filterable
@@ -171,7 +170,7 @@ npm run electron:dist:win     # Windows NSIS installer only
 What is verified, and what is not, is written down in
 [`ELECTRON.md`](ELECTRON.md) rather than guessed at. The short version: the
 Windows installer is built, packages correctly, and is **published as
-[v1.0.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.0.0)**;
+[v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)**;
 the Linux run works, **macOS has never been built**, and there is no AppImage
 for Linux yet. The installers are unsigned and there is no auto-updater.
 
@@ -179,15 +178,15 @@ for Linux yet. The installers are unsigned and there is no auto-updater.
 
 The Windows installer for the current release:
 
-- [`Cosplay-CMS-Setup-1.0.0.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.0.0/Cosplay-CMS-Setup-1.0.0.exe) — 84 MB, unsigned (expect a SmartScreen warning on first run)
+- [`Cosplay-CMS-Setup-1.1.0.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.1.0/Cosplay-CMS-Setup-1.1.0.exe) — 84 MB, unsigned, so expect the same SmartScreen warning on first run as v1.0.0 gave
+- [`Cosplay-CMS-Setup-1.0.0.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.0.0/Cosplay-CMS-Setup-1.0.0.exe) — the previous release, still available. It is also 84 MB and unsigned, and it shipped with the desktop token guard switched off, so installing v1.1.0 over it is the upgrade
 
-The **1.1.0 desktop build is in preparation** and has no download yet. What it
-changes — including a fix that retroactively secures the two already-published
-v1.0.0 installers — is in "Release notes" below; there is deliberately no
-`1.1.0` download link here rather than a dead one.
+Install v1.1.0 over v1.0.0: the `data/` directory is left untouched and nothing
+needs migrating. What the release changes is in "Release notes" below.
 
-`latest.yml` is published alongside it for a future `electron-updater` feed.
-No auto-updater is wired into the app yet, so nothing will update itself.
+There is no auto-updater, so nothing will update itself — the v1.1.0 assets are
+the installer and its `.blockmap`, and there is no `latest.yml` or
+`electron-updater` feed to read them from.
 
 > **Only the desktop app's own window can read the collection.** Two independent
 > layers, because either alone leaves a gap. First, an **origin allowlist** — only
@@ -288,9 +287,10 @@ simply ignored; you can delete it.
 
 ### What's in v1.1.0
 
-**Not released yet.** No v1.1.0 installer has been built or published, so the
-downloadable artifact is still v1.0.0. This is the list of what the release
-contains.
+**Published as
+[v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)** — the
+Windows installer is built and attached to the release. This is the list of what
+it contains.
 
 **Desktop & security** — read this one first.
 
@@ -367,8 +367,8 @@ contains.
   `og-image.png`. The Electron window, taskbar and Alt-Tab entry now show the
   icon instead of the generic Electron one.
 
-**Verification.** `npm test` — 12 suites, 558 assertions, 0 failures: desktop
-token (11), makers (85), wishlist (59), lens expiry (44), transfer (62), costume
+**Verification.** `npm test`, run against this release — 12 suites, 558
+assertions, 0 failures: desktop token (11), makers (85), wishlist (59), lens expiry (44), transfer (62), costume
 rename (26), list-head contract (14), milestone ladder (67), brand assets (59),
 reference selects (41), view-control sync (22), combo search (68).
 
@@ -652,7 +652,7 @@ it at all.
 
 - **Status.** The Windows installer is built, packages correctly, and is
   **published as
-  [v1.0.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.0.0)**. The
+  [v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)**. The
   new modules are inside `app.asar` and the bundled `sqlite3.exe` has the
   Windows `MZ` header. Exactly one sharp package ships, `@img/sharp-win32-x64`,
   and it carries its own libvips: the `sharp-win32-x64.node` binding and the
@@ -666,15 +666,22 @@ it at all.
   points at the x64 SQLite build, so Apple Silicon would need Rosetta 2. Linux has
   an AppImage target configured but no AppImage has been produced.
 - **Operational hazards while it holds.** Installers are **unsigned**, so
-  SmartScreen warns on first run, and there is **no auto-updater**. **Resolved:**
-  the icons were unset and builds used the default Electron icon; v1.1.0 derives
-  a real icon set from `assets/favicon.svg` via `scripts/build_icons.js` (see
-  "Release notes"). Still true of the downloadable v1.0.0 installer.
+  SmartScreen warns on first run — the same warning v1.0.0 gave, not a new one —
+  and there is **no auto-updater**. **Resolved and shipped:** the icons used to be
+  unset and builds fell back to the default Electron icon; the v1.1.0 installer
+  carries the new icon, derived from `assets/favicon.svg` via
+  `scripts/build_icons.js` (see "Release notes"). The v1.0.0 installers still
+  carry the Electron default. One packaging detail behind that: electron-builder
+  is pointed at a 256×256 PNG rather than the generated
+  `assets/favicon.ico`, because that `.ico` deliberately stops at 64×64 and
+  electron-builder rejects it.
 - **The published v1.0.0 installers shipped with the desktop token guard
   inactive** (`require` caching latched the module before the env var was set).
-  Fixed in v1.1.0 — see "Release notes". Nothing about the packaging is wrong
-  here; this is a code-level defect, and it is the most important line in the
-  v1.1.0 release notes.
+  It is fixed **and released** in v1.1.0 — see "Release notes" — so the
+  installers you can already download are the affected ones, and updating is what
+  turns the guard on. Nothing about the packaging is wrong here; this is a
+  code-level defect, and it is the most important line in the v1.1.0 release
+  notes.
 - **A desktop install does not see the Docker database.** Everything writable
   lives under Electron's `userData`, which is a *different* database and upload
   store from the container's Docker volume. They share nothing in either
@@ -686,7 +693,8 @@ it at all.
 - **Fix.** Build and run a macOS DMG on a real Mac, run the installer once
   natively on Windows, and add code signing plus an `app-builder` update feed.
   The `latest.yml` shipped with v1.0.0 makes that feed possible, but no
-  auto-updater is wired into the app yet.
+  auto-updater is wired into the app yet and v1.1.0 does not ship a `latest.yml`
+  of its own.
 
 ### `[open]` No regression test covers the boot splash
 

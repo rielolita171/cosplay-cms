@@ -82,12 +82,10 @@
 
     <p class="hero-badge">
       <span class="badge-dot" aria-hidden="true"></span>
-      <b>v1.0.0 is the download; v1.1.0 is being prepared.</b>
-      v1.0.0 is the published Windows installer, and it is the only release
-      you can download today —
-      <a href="https://github.com/rielolita171/cosplay-cms/releases/download/v1.0.0/Cosplay-CMS-Setup-1.0.0.exe">Download the v1.0.0 installer ↓</a>
-      — v1.1.0 has no tag and no installer yet, but its
-      <a href="#release">change list is on this page</a>.
+      <b>v1.1.0 is the current download.</b>
+      <a href="https://github.com/rielolita171/cosplay-cms/releases/download/v1.1.0/Cosplay-CMS-Setup-1.1.0.exe">Download the v1.1.0 Windows installer ↓</a>
+      — v1.0.0 is the previous release and is still downloadable, and
+      <a href="#release">what's in 1.1.0 is on this page</a>.
     </p>
 
     <div class="cta-row">
@@ -413,9 +411,10 @@
 
      Every other section that has to mention a version links here instead of
      repeating the list. Three rules the copy is built around:
-       1. It is IN PREPARATION. There is no v1.1.0 tag and no v1.1.0 installer,
-          so this section deliberately contains no download link and no tag
-          link — a dead link is worse than no link.
+       1. It is SHIPPED. v1.1.0 is tagged and published and the installer is
+          attached to the release, so this section links it directly. The
+          unsigned-installer warning is stated once, here, where the download
+          is.
        2. It is written for a COSPLAYER, not for whoever maintains the repo:
           every item is an outcome you can see in the app, not a change to
           the code. No
@@ -428,24 +427,28 @@
 <section class="section section-alt" id="release">
   <div class="container">
     <p class="eyebrow">Release</p>
-    <h2>v1.1.0 — in preparation, here's what's new</h2>
+    <h2>v1.1.0 — what's new</h2>
     <p class="section-lede">
-      v1.1.0 is still being prepared: there is no tag, no installer and nothing
-      new to download yet, and this page deliberately offers no link to one. The
+      v1.1.0 is published, with the Windows installer attached to the release —
+      <a href="https://github.com/rielolita171/cosplay-cms/releases/download/v1.1.0/Cosplay-CMS-Setup-1.1.0.exe">download
+      v1.1.0</a>, or stay on the
       <a href="https://github.com/rielolita171/cosplay-cms/releases/download/v1.0.0/Cosplay-CMS-Setup-1.0.0.exe">v1.0.0
-      Windows installer</a> remains the current download until 1.1.0 ships.
-      Meanwhile, here is everything 1.1.0 will add — written as what you will
-      see, not as what changed underneath.
+      installer</a> if that is what you already have. It is not signed by a
+      company, so the first time you open it Windows will warn you that it is
+      from an unknown publisher; choose to run it anyway. Here is everything
+      1.1.0 adds — written as what you will see, not as what changed underneath.
     </p>
 
     <div class="release-bar" role="status">
       <span class="badge-dot" aria-hidden="true"></span>
       <div>
-        <b>Start here: only the app itself can read your collection.</b>
-        Your desktop app now asks for a secret code before it shows anything, so
-        nobody else on your computer can read your collection. The two v1.0.0
-        installers that were already published do not have this — 1.1.0 is the
-        release that adds it.
+        <b>Already on v1.0.0? The guard this release adds is the reason to
+        install it.</b>
+        Only the app itself can read your collection: the desktop app now asks
+        for a secret code before it shows anything, so nobody else on your
+        computer can read it. Both published v1.0.0 installers run without that
+        code check, so on v1.0.0 the allowlist is the only layer actually in
+        force.
       </div>
     </div>
 
@@ -563,15 +566,15 @@
     <div class="release-bar" role="status">
       <span class="badge-dot" aria-hidden="true"></span>
       <div>
-        <b>v1.0.0 is the released version, and it is the only download.</b>
+        <b>v1.1.0 is the current release; v1.0.0 is the one before it.</b>
         The Windows installer is published at
-        <a href="https://github.com/rielolita171/cosplay-cms/releases/tag/v1.0.0">v1.0.0</a>.
-        It is unsigned, macOS is not built at all, and there is
-        <b>no auto-updater</b> — nothing will update itself.
-        <b>v1.1.0 is being prepared</b> and has no tag and no installer yet; its
-        change list, including a security fix that applies retroactively to both
-        v1.0.0 installers, is in <a href="#release">the release section</a>.
-        Back up your data directory before you trust it with the real one.
+        <a href="https://github.com/rielolita171/cosplay-cms/releases/download/v1.1.0/Cosplay-CMS-Setup-1.1.0.exe">v1.1.0</a>,
+        and v1.0.0 stays downloadable if that is what you are already on. It is
+        unsigned, macOS is not built at all, and there is <b>no auto-updater</b>
+        — nothing will update itself, so a new release is always a fresh
+        download. The security fix that applies retroactively to both v1.0.0
+        installers is in <a href="#release">the release section</a>. Back up your
+        data directory before you trust it with the real one.
       </div>
     </div>
 
@@ -667,9 +670,10 @@
             <b>The published v1.0.0 installers shipped with the token guard
             off.</b> The guard module was latched by <code>require</code> caching
             before the environment variable was set, so both installers ran
-            without it. It is fixed in <a href="#release">v1.1.0</a>, which is
-            still being prepared — so on v1.0.0 the CORS allowlist is the only
-            layer actually in force, and the boundary is your network.
+            without it. It is fixed in the published
+            <a href="#release">v1.1.0</a> installer — so if you are still on
+            v1.0.0, the CORS allowlist is the only layer actually in force,
+            and the boundary is your network.
           </li>
         </ul>
       </div>
