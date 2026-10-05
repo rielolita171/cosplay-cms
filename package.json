@@ -14,7 +14,7 @@
     "electron:build:win": "npm run electron:sqlite:win && electron-builder --win --x64",
     "electron:dist": "npm run electron:sqlite && electron-builder -mwl",
     "electron:dist:win": "npm run electron:sqlite:win && electron-builder --win --x64",
-    "test": "npm run test:desktopToken && npm run test:makers && npm run test:wishlist && npm run test:lenses && npm run test:transfer && npm run test:costumeRename && npm run test:listHeadContract && npm run test:milestoneLadder && npm run test:brandAssets && npm run test:referenceSelects && npm run test:viewControlSync && npm run test:comboSearch",
+    "test": "npm run test:desktopToken && npm run test:makers && npm run test:wishlist && npm run test:lenses && npm run test:transfer && npm run test:costumeRename && npm run test:listHeadContract && npm run test:milestoneLadder && npm run test:brandAssets && npm run test:referenceSelects && npm run test:viewControlSync && npm run test:comboSearch && npm run test:sqlOutputCrlf && npm run test:filterStateSync",
     "test:desktopToken": "node scripts/test_desktop_token.js",
     "test:makers": "node scripts/test_makers.js",
     "test:wishlist": "node scripts/test_wishlist.js",
@@ -28,6 +28,8 @@
     "build:icons": "node scripts/build_icons.js",
     "test:viewControlSync": "node scripts/test_view_control_sync.js",
     "test:comboSearch": "node scripts/test_combo_search.js",
+    "test:sqlOutputCrlf": "node scripts/test_sql_output_crlf.js",
+    "test:filterStateSync": "node scripts/test_filter_state_sync.js",
     "test:api": "node scripts/test_api.js",
     "test:phase4": "node scripts/test_phase4.js"
   },
