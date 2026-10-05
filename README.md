@@ -10,7 +10,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-CLI-003b57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![License](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](#license)
 [![No build step](https://img.shields.io/badge/build-none%20required-6f42c1?style=flat-square)](#running-it)
-[![Desktop](https://img.shields.io/badge/Release-v1.1.0-2ea44f?style=flat-square&logo=electron&logoColor=white)](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)
+[![Desktop](https://img.shields.io/badge/Release-v1.1.1-2ea44f?style=flat-square&logo=electron&logoColor=white)](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.1)
 
 [**Visit the project site →**](https://rielolita171.github.io/cosplay-cms/)
 
@@ -30,7 +30,7 @@ One Express server, one SQLite file, one self-contained HTML page. It runs three
 ways from **the same server code**: as a Node process, as a Docker container
 (**the primary target**), and as a packaged desktop app (Electron). The Windows
 installer is **released as
-[v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)** — see
+[v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.1)** — see
 [`ELECTRON.md`](ELECTRON.md). v1.0.0 stays downloadable for anyone already on
 it; what v1.1.0 changed is written down under "Release notes" below.
 
@@ -142,10 +142,7 @@ years.**
 npm install
 npm start          # node src/server.js, listens on PORT (default 4001)
 npm run dev        # node --watch src/server.js
-npm test           # 12 suites, 558 assertions: desktop token, makers, wishlist,
-                    # lens expiry, transfer, costume rename, list-head contract,
-                    # milestone ladder, brand assets, reference selects,
-                    # view-control sync, combo search
+npm test           # 14 suites / 803 assertions
 ```
 
 ### Desktop app (Electron)
@@ -170,7 +167,7 @@ npm run electron:dist:win     # Windows NSIS installer only
 What is verified, and what is not, is written down in
 [`ELECTRON.md`](ELECTRON.md) rather than guessed at. The short version: the
 Windows installer is built, packages correctly, and is **published as
-[v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)**;
+[v1.1.1](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.1)**;
 the Linux run works, **macOS has never been built**, and there is no AppImage
 for Linux yet. The installers are unsigned and there is no auto-updater.
 
@@ -178,13 +175,14 @@ for Linux yet. The installers are unsigned and there is no auto-updater.
 
 The Windows installer for the current release:
 
-- [`Cosplay-CMS-Setup-1.1.0.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.1.0/Cosplay-CMS-Setup-1.1.0.exe) — 84 MB, unsigned, so expect the same SmartScreen warning on first run as v1.0.0 gave
-- [`Cosplay-CMS-Setup-1.0.0.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.0.0/Cosplay-CMS-Setup-1.0.0.exe) — the previous release, still available. It is also 84 MB and unsigned, and it shipped with the desktop token guard switched off, so installing v1.1.0 over it is the upgrade
+- [`Cosplay-CMS-Setup-1.1.1.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.1.1/Cosplay-CMS-Setup-1.1.1.exe) — 84 MB, unsigned, so expect the same SmartScreen warning on first run as v1.0.0 gave
+- [`Cosplay-CMS-Setup-1.1.0.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.1.0/Cosplay-CMS-Setup-1.1.0.exe) — previous release, still available. 84 MB, unsigned, shipped with the desktop token guard active.
+- [`Cosplay-CMS-Setup-1.0.0.exe`](https://github.com/rielolita171/cosplay-cms/releases/download/v1.0.0/Cosplay-CMS-Setup-1.0.0.exe) — the release before that. 84 MB, unsigned, shipped with the desktop token guard switched off.
 
-Install v1.1.0 over v1.0.0: the `data/` directory is left untouched and nothing
+Install v1.1.1 over v1.1.0 or v1.0.0: the `data/` directory is left untouched and nothing
 needs migrating. What the release changes is in "Release notes" below.
 
-There is no auto-updater, so nothing will update itself — the v1.1.0 assets are
+There is no auto-updater, so nothing will update itself — the v1.1.1 assets are
 the installer and its `.blockmap`, and there is no `latest.yml` or
 `electron-updater` feed to read them from.
 
@@ -285,92 +283,35 @@ simply ignored; you can delete it.
 
 ## Release notes
 
-### What's in v1.1.0
+### What's in v1.1.1
 
 **Published as
-[v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)** — the
-Windows installer is built and attached to the release. This is the list of what
-it contains.
+[v1.1.1](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.1)** — the
+Windows installer is built and attached to the release. This is a bug-fix patch
+on top of v1.1.0.
 
-**Desktop & security** — read this one first.
+**Desktop & security**
 
-- **The token guard was never actually active in the packaged app.**
-  `require` caching latched the module before the env var was set, so **both
-  published v1.0.0 installers shipped with the guard off.** This release turns it
-  on, which retroactively secures the desktop app you may already have
-  installed.
-- **The desktop app now requires a per-launch token to read data.** 256 bits,
-  minted at launch and handed to the renderer only through a preload bridge.
-  `/api` and `/uploads` answer `403 DESKTOP_TOKEN_REQUIRED` without it.
-  Previously anyone could open `http://127.0.0.1:4101` in a browser, because a
-  top-level navigation sends no `Origin` and so CORS never applied. `GET /` and
-  `/health` stay open on purpose. Inert outside the desktop build.
-- **The desktop build now enforces its CORS allowlist** instead of accepting
-  every origin, including the opaque `null` that `file://`, `data:` and a
-  sandboxed iframe all send, on an API with no auth.
-- **The CORS allowlist editor is hidden in the desktop build only** — there is no
-  cross-origin caller to allow in a single-window app. Docker and `npm start`
-  keep the editor. Importing into a desktop build now discards an incoming
-  allowlist, keyed on which build the target is, and the reason string became
-  `desktop-allowlist-reset`.
-- **A new Settings panel, "How this install is protected"**, where every badge is
-  read from a value the server just sent (`isDesktopTarget`, `tokenGuardActive`,
-  `corsDisabled`) rather than prose that went stale.
-
-**Milestones**
-
-- **Five independent checkboxes, each worth 20%** — *Costume Ready*, Fullset,
-  *Costest Done*, *Event Done*, *Photoshoot Done*. Completion is the plain count
-  of ticked flags over five, and no flag implies another. Completion used to be a
-  hardcoded `/4` over four booleans starting at Fullset, so owning only the
-  garment had no way to be recorded at all.
-- **Each milestone carries a plain-English explanation**, under its checkbox and
-  again in the preview.
-- **Rows created before the new column now read 80% and are deliberately not
-  backfilled.** Their real state is unknown to the code, and guessing it would be
-  worse than an honest number.
-
-**Costumes**
-
-- **Costume names are editable.** The Edit Costume modal has a required
-  `character` field prefilled from the stored row, and `PUT /api/costumes/:id`
-  validates it exactly like `POST`. A typo used to mean delete-and-re-add, which
-  threw away the images, prices and milestones along with the row.
-- **A costume detail/preview modal** — click a costume name for a read-only
-  preview: large cover photo, thumbnail strip with a position counter, property
-  table, previous/next navigation, and the edit and delete actions. Reachable
-  from card view and from list view.
+- **The Windows desktop app no longer emits carriage-return characters on the
+  last database column**, which previously made the "Costume Ready" checkbox
+  appear unticked even when it was ticked. (Root cause: Windows `sqlite3.exe`
+  emits CRLF; the parser split on LF only, leaving a stray `\r` on the last
+  column.)
 
 **Finding things**
 
-- **A Size filter**, exact match, ordered XS→3XL rather than alphabetically.
-- **Brand and Fandom are searchable comboboxes** — substring filtering, an
-  explicit no-results message, full keyboard support (arrows, Enter, Escape, Tab,
-  Home, End, wrap-around), truthful `aria-expanded` / `aria-activedescendant`,
-  and selection bound on `pointerdown` so a click cannot be lost to a re-render.
-  The native `<select>` was replaced because Chrome on Windows hands its popup
-  to the OS and ignores `option` padding.
-- **"Reference Lists" is a real button** beside the field, instead of an
-  `<option>` appended below all 24 fandoms.
-- **The View (cards/list) control stays in sync when you switch tabs.** It used
-  to say "List view" while the grid was drawn as cards.
-- **The costume list header renders as a horizontal row again** — the element
-  carried `costume-row-head` while the CSS styled `costume-row-list-head`, a
-  class nothing emits, so it matched no rule and stacked vertically.
+- **Fixed a state desync where typing a search term, switching tabs, and
+  returning left the search box empty but the grid still filtered on the old
+  term** — the grid now restores immediately.
 
-**Branding**
+**Other**
 
-- **Real branding, from one hand-edited `assets/favicon.svg`.**
-  `scripts/build_icons.js` derives the PNG ladder (16–512) and a multi-frame
-  `favicon.ico` and copies them into `public/assets/`. The site gets
-  `mark.svg`, `logo-dark.svg`, `logo-light.svg` and a 1200×630
-  `og-image.png`. The Electron window, taskbar and Alt-Tab entry now show the
-  icon instead of the generic Electron one.
+- **Boolean coercion hardened against stray whitespace.**
+- **The import path's non-atomic DELETE-before-transaction bug is documented
+  but not yet fixed** (no migration yet).
 
-**Verification.** `npm test`, run against this release — 12 suites, 558
-assertions, 0 failures: desktop token (11), makers (85), wishlist (59), lens expiry (44), transfer (62), costume
-rename (26), list-head contract (14), milestone ladder (67), brand assets (59),
-reference selects (41), view-control sync (22), combo search (68).
+**Verification.** `npm test`, run against this release — 14 suites / 803
+assertions.
 
 ## Security model
 
@@ -652,7 +593,7 @@ it at all.
 
 - **Status.** The Windows installer is built, packages correctly, and is
   **published as
-  [v1.1.0](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.0)**. The
+  [v1.1.1](https://github.com/rielolita171/cosplay-cms/releases/tag/v1.1.1)**. The
   new modules are inside `app.asar` and the bundled `sqlite3.exe` has the
   Windows `MZ` header. Exactly one sharp package ships, `@img/sharp-win32-x64`,
   and it carries its own libvips: the `sharp-win32-x64.node` binding and the
@@ -667,9 +608,9 @@ it at all.
   an AppImage target configured but no AppImage has been produced.
 - **Operational hazards while it holds.** Installers are **unsigned**, so
   SmartScreen warns on first run — the same warning v1.0.0 gave, not a new one —
-  and there is **no auto-updater**. **Resolved and shipped:** the icons used to be
-  unset and builds fell back to the default Electron icon; the v1.1.0 installer
-  carries the new icon, derived from `assets/favicon.svg` via
+  and there is **no auto-updater**. **Resolved and shipped in v1.1.0:** the icons
+  used to be unset and builds fell back to the default Electron icon; the v1.1.0
+  installer carries the new icon, derived from `assets/favicon.svg` via
   `scripts/build_icons.js` (see "Release notes"). The v1.0.0 installers still
   carry the Electron default. One packaging detail behind that: electron-builder
   is pointed at a 256×256 PNG rather than the generated
@@ -690,10 +631,13 @@ it at all.
   and every image, takes a backup first, and handles the origin allowlist per
   direction — discarded when the target is a desktop app, and the target
   server's own rules preserved when it is self-hosted.
+- **The import path performs a non-atomic DELETE before the transaction
+  starts.** If the import crashes mid-way, the target database is left empty.
+  No migration exists yet; this is a known gap.
 - **Fix.** Build and run a macOS DMG on a real Mac, run the installer once
   natively on Windows, and add code signing plus an `app-builder` update feed.
   The `latest.yml` shipped with v1.0.0 makes that feed possible, but no
-  auto-updater is wired into the app yet and v1.1.0 does not ship a `latest.yml`
+  auto-updater is wired into the app yet and v1.1.1 does not ship a `latest.yml`
   of its own.
 
 ### `[open]` No regression test covers the boot splash

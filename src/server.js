@@ -275,7 +275,7 @@ app.get('/health', (req, res) => {
 // machine-to-machine surface, not part of the browser app.
 app.get('/api/version', (req, res) => {
   res.json({
-    api_version: '1.1.0',
+    api_version: require('../package.json').version,
     phase: 5,
     authentication: {
       required: false,
