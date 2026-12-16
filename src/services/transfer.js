@@ -514,6 +514,29 @@ async function importFrom(zipPath, options = {}) {
 
     // -- 3. data -------------------------------------------------------------
     const sql = zip.readEntry(archive, sqlEntry).toString('utf8');
+    // Reject any stored value containing the pipe character. The sqlite3 CLI
+    // pipe transport splits rows on |, so a | inside a text value would shift
+    // every subsequent column on read — corrupting the data silently. The API
+    // write paths reject | via textParam(noSeparator), but the import path
+    // writes raw SQL and bypasses them, so we guard here.
+    if (/[|]/.test(sql)) {
+      // Only reject | that appears inside a SQL string literal; | in SQL
+      // syntax (e.g. bitwise OR) is harmless but won't appear in a .dump.
+      let inString = false;
+      let i = 0;
+      while (i < sql.length) {
+        const ch = sql[i];
+        if (ch === "'" && !inString) { inString = true; i++; continue; }
+        if (ch === "'" && inString) {
+          if (i + 1 < sql.length && sql[i + 1] === "'") { i += 2; continue; }
+          inString = false; i++; continue;
+        }
+        if (inString && ch === '|') {
+          throw new Error('Import rejected: stored data contains the pipe character |, which corrupts the sqlite3 pipe transport on read.');
+        }
+        i++;
+      }
+    }
     const statements = mode === 'replace'
       // Each DELETE is terminated by its own semicolon. Built by mapping to a
       // complete statement per table rather than splicing a shared semicolon

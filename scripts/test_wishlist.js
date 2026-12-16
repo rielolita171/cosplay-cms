@@ -162,7 +162,7 @@ function countsOf(body) {
   if (!c) return 'MISSING';
   return Object.keys(c).sort().map(k => `${k}=${c[k]}`).join(' ');
 }
-const COUNTS = `IN_POSSESSION=1 ON_RENT=1 TO_BE_SOLD=1 WISHLIST=${WISHLIST_TOTAL}`;
+const COUNTS = `IN_POSSESSION=1 ON_RENT=1 SOLD=0 TO_BE_SOLD=1 WISHLIST=${WISHLIST_TOTAL}`;
 
 async function main() {
   await listen();

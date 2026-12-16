@@ -124,14 +124,41 @@ function esc(value) {
  */
 function parseRows(output, columns) {
   if (!output) return [];
-  return output.split(/\r?\n/)
-    .map(row => row.replace(/\r$/, ''))
-    .map(row => row.split('|'))
-    .map(values => {
+  const rows = [];
+  let current = [];
+  const expected = columns.length;
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.replace(/\r$/, '');
+    if (line === '') continue; // blank line between rows or trailing newline
+    const values = line.split('|');
+    current = current.concat(values);
+    if (current.length === expected) {
       const obj = {};
-      columns.forEach((col, i) => { obj[col] = values[i]; });
-      return obj;
-    });
+      columns.forEach((col, i) => { obj[col] = current[i]; });
+      rows.push(obj);
+      current = [];
+    } else if (current.length > expected) {
+      throw new Error(
+        `Column misalignment: row has ${current.length} values but ${expected} columns. ` +
+        `A stored value contains the row-separator character |, which corrupts positional parsing.`
+      );
+    }
+    // current.length < expected: keep accumulating — an embedded newline split
+    // a value across lines, or this is a short row that pads with undefined.
+  }
+  if (current.length > 0) {
+    if (current.length > expected) {
+      throw new Error(
+        `Column misalignment: row has ${current.length} values but ${expected} columns. ` +
+        `A stored value contains the row-separator character |, which corrupts positional parsing.`
+      );
+    }
+    // Short row: pad missing columns with undefined (old behaviour).
+    const obj = {};
+    columns.forEach((col, i) => { obj[col] = current[i]; });
+    rows.push(obj);
+  }
+  return rows;
 }
 
 async function queryAll(sql, columns, params) {

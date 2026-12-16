@@ -160,25 +160,20 @@ function main() {
   check('and identical to what the old parser made of the LF output',
     JSON.stringify(fromCrlf) === JSON.stringify(oldParseRows(LINUX_STDOUT, FIXTURE_COLUMNS)));
 
-  section('5. A value carrying an embedded newline is split as it always was');
+  section('5. A value carrying an embedded newline is rejected');
   // The sqlite3 CLI in list mode does NOT quote a value containing a newline — it
-  // prints the newline raw, which section 9 demonstrates against the real binary
-  // — so such a value was always split across rows here. This asserts the CRLF
-  // fix changed nothing about that, rather than pretending the separator contract
-  // is better than it is: the two terminators must give identical answers, which
-  // is the only property this change is entitled to claim.
+  // prints the newline raw. The pipe transport cannot distinguish a row
+  // terminator from a newline inside a value, so such data corrupts the parse.
+  // The parser now throws loudly instead of silently producing wrong rows.
   const embedded = 'id-1|"Wing of Destiny\nsecond line"|500000|1';
-  const lfRows = db.parseRows(embedded + '\n', FIXTURE_COLUMNS);
-  const crlfRows = db.parseRows(embedded + '\r\n', FIXTURE_COLUMNS);
-  check('CRLF and LF give identical results for an embedded-newline value',
-    JSON.stringify(crlfRows) === JSON.stringify(lfRows),
-    'LF: ' + JSON.stringify(lfRows) + '\n      CRLF: ' + JSON.stringify(crlfRows));
-  check('no field of either resulting row carries a carriage return',
-    JSON.stringify(crlfRows).indexOf('\\r') === -1, JSON.stringify(crlfRows));
-  check('the continuation line is a row of its own, exactly as before the fix',
-    JSON.stringify(crlfRows) === JSON.stringify(oldParseRows(embedded + '\n', FIXTURE_COLUMNS)),
-    'new: ' + JSON.stringify(crlfRows) + '\n      old: '
-      + JSON.stringify(oldParseRows(embedded + '\n', FIXTURE_COLUMNS)));
+  let lfThrew = false;
+  let crlfThrew = false;
+  try { db.parseRows(embedded + '\n', FIXTURE_COLUMNS); } catch (e) { lfThrew = true; }
+  try { db.parseRows(embedded + '\r\n', FIXTURE_COLUMNS); } catch (e) { crlfThrew = true; }
+  check('LF embedded-newline input throws', lfThrew, 'did not throw');
+  check('CRLF embedded-newline input throws', crlfThrew, 'did not throw');
+  check('both terminators throw identically', lfThrew === crlfThrew,
+    'LF: ' + lfThrew + ', CRLF: ' + crlfThrew);
 
   section('6. Meaningful spaces inside a value are still data');
   // The other over-correction: stripping whitespace per FIELD to "fix" the flag

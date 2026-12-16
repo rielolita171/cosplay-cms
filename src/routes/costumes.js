@@ -247,6 +247,9 @@ function normalizeImageUrls(value) {
       throw Object.assign(new Error('imageUrls entries must be non-empty strings of at most '
         + `${MAX_IMAGE_URL_LENGTH} characters`), { status: 400 });
     }
+    if (url.indexOf('|') !== -1) {
+      throw Object.assign(new Error('imageUrls entries cannot contain the character |'), { status: 400 });
+    }
   }
 
   return JSON.stringify(urls);
@@ -256,7 +259,7 @@ function normalizeImageUrls(value) {
 // carrying anything else must be rejected with 400 rather than written, otherwise
 // an arbitrary string lands in the "status" column and the card badge (which
 // derives its CSS class from that value) breaks for every other row.
-const COSTUME_STATUSES = ['IN_POSSESSION', 'ON_RENT', 'TO_BE_SOLD', 'WISHLIST'];
+const COSTUME_STATUSES = ['IN_POSSESSION', 'ON_RENT', 'TO_BE_SOLD', 'SOLD', 'WISHLIST'];
 
 // Field caps for the GET filters and for the free-text columns that used to be
 // interpolated unvalidated. MAX_REFERENCE_NAME_LENGTH (brand / fandom, enforced
@@ -290,6 +293,9 @@ function normalizeNotes(value) {
   }
   if (value.length > MAX_NOTES_LENGTH) {
     throw Object.assign(new Error(`notes accepts at most ${MAX_NOTES_LENGTH} characters`), { status: 400 });
+  }
+  if (/[|\r\n]/.test(value)) {
+    throw Object.assign(new Error('notes cannot contain the characters | or a line break'), { status: 400 });
   }
   return value;
 }
@@ -390,6 +396,12 @@ function normalizeSize(size, sizeOther) {
     if (trimmed.length > MAX_SIZE_OTHER_LENGTH) {
       throw Object.assign(
         new Error(`sizeOther accepts at most ${MAX_SIZE_OTHER_LENGTH} characters`),
+        { status: 400 }
+      );
+    }
+    if (trimmed.indexOf('|') !== -1) {
+      throw Object.assign(
+        new Error('sizeOther cannot contain the character |'),
         { status: 400 }
       );
     }
@@ -734,20 +746,12 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { character, fandom, brand, size, sizeOther, notes, referenceUrl,
-            buyPrice, sellPrice, sellPriceMutual } = req.body;
+            buyPrice, sellPrice, sellPriceMutual, status } = req.body;
 
     if (!character || !fandom) {
       return res.status(400).json({ error: 'character and fandom are required' });
     }
 
-    // Every validator runs BEFORE the first statement, so a rejected request
-    // leaves no partial row and no half-created Brand/Fandom behind.
-    //
-    // `character` and `referenceUrl` are validated here too. They used to go
-    // straight into the INSERT: `referenceUrl` was interpolated with NO escaping
-    // at all (a quote in the body broke out of the literal), and `character` was
-    // escaped but neither type-checked nor length-capped, so a non-string threw
-    // a TypeError and surfaced as a 500.
     const normalizedCharacter = textParam(character, {
       name: 'character', maxLength: MAX_CHARACTER_LENGTH, noSeparator: true
     });
@@ -760,6 +764,7 @@ router.post('/', async (req, res) => {
     const normalizedBuyPrice = normalizePrice(buyPrice, 'buyPrice');
     const normalizedSellPrice = normalizePrice(sellPrice, 'sellPrice');
     const normalizedSellPriceMutual = normalizePrice(sellPriceMutual, 'sellPriceMutual');
+    const normalizedStatus = normalizeStatus(status) || 'IN_POSSESSION';
     const refFandom = normalizeReferenceName(fandom, 'fandom');
     const refBrand = normalizeReferenceName(brand, 'brand');
     const resolvedSize = normalizeSize(size, sizeOther);
@@ -768,17 +773,19 @@ router.post('/', async (req, res) => {
       throw Object.assign(new Error('notes cannot contain the characters | or a line break'), { status: 400 });
     }
 
-    // Register the referenced names in the managed lists (no-op when present).
+    // A SOLD costume must carry a sell price — it cannot be "sold" for nothing.
+    if (normalizedStatus === 'SOLD' && normalizedSellPrice === null) {
+      throw Object.assign(new Error('sellPrice is required when status is SOLD'), { status: 400 });
+    }
+
     await ensureReferenceRow('Fandom', refFandom);
     if (refBrand) await ensureReferenceRow('Brand', refBrand);
 
     const id = randomUUID();
     const now = new Date().toISOString();
 
-    // Single helper for every string-literal position, so no column is left on
-    // the ad-hoc `'${x}'` path that caused the original bug.
     const sql = `INSERT INTO "Costume" (id, character, fandom, brand, size, buyPrice, sellPrice, sellPriceMutual, notes, referenceUrl, status, isFullset, createdAt, updatedAt)
-                 VALUES (${esc(id)}, ${esc(normalizedCharacter)}, ${esc(refFandom.value)}, ${refBrand ? esc(refBrand.value) : 'NULL'}, ${resolvedSize.value ? esc(resolvedSize.value) : 'NULL'}, ${normalizedBuyPrice === null ? 'NULL' : normalizedBuyPrice}, ${normalizedSellPrice === null ? 'NULL' : normalizedSellPrice}, ${normalizedSellPriceMutual === null ? 'NULL' : normalizedSellPriceMutual}, ${normalizedNotes ? esc(normalizedNotes) : 'NULL'}, ${normalizedReferenceUrl ? esc(normalizedReferenceUrl) : 'NULL'}, ${esc('IN_POSSESSION')}, 0, ${esc(now)}, ${esc(now)});`;
+                 VALUES (${esc(id)}, ${esc(normalizedCharacter)}, ${esc(refFandom.value)}, ${refBrand ? esc(refBrand.value) : 'NULL'}, ${resolvedSize.value ? esc(resolvedSize.value) : 'NULL'}, ${normalizedBuyPrice === null ? 'NULL' : normalizedBuyPrice}, ${normalizedSellPrice === null ? 'NULL' : normalizedSellPrice}, ${normalizedSellPriceMutual === null ? 'NULL' : normalizedSellPriceMutual}, ${normalizedNotes ? esc(normalizedNotes) : 'NULL'}, ${normalizedReferenceUrl ? esc(normalizedReferenceUrl) : 'NULL'}, ${esc(normalizedStatus)}, 0, ${esc(now)}, ${esc(now)});`;
 
     await queryDb(sql);
 
@@ -791,11 +798,8 @@ router.post('/', async (req, res) => {
       buyPrice: normalizedBuyPrice,
       sellPrice: normalizedSellPrice,
       sellPriceMutual: normalizedSellPriceMutual,
-      status: 'IN_POSSESSION',
+      status: normalizedStatus,
       isFullset: false,
-      // Not in the INSERT list above — it takes the column's DEFAULT 0, the
-      // same way `isFullset` is written as a literal 0 there. A new costume has
-      // not been declared costume-only, so Costume Ready starts unticked.
       costumeOnly: false,
       createdAt: now
     });
@@ -856,6 +860,10 @@ router.put('/:id', async (req, res) => {
     const normalizedBuyPrice = normalizePrice(buyPrice, 'buyPrice');
     const normalizedSellPrice = normalizePrice(sellPrice, 'sellPrice');
     const normalizedSellPriceMutual = normalizePrice(sellPriceMutual, 'sellPriceMutual');
+    // A SOLD costume must carry a sell price — it cannot be "sold" for nothing.
+    if (normalizedStatus === 'SOLD' && normalizedSellPrice === null) {
+      throw Object.assign(new Error('sellPrice is required when status is SOLD'), { status: 400 });
+    }
     // Column names here are literals, so only the VALUES are caller-supplied and
     // every one of them goes through esc() rather than an ad-hoc quote-doubling.
     if (normalizedCharacter) updates.push(`character = ${esc(normalizedCharacter)}`);
