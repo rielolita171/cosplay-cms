@@ -2856,6 +2856,7 @@
             <option value="IN_POSSESSION">In Possession</option>
             <option value="ON_RENT">On Rent</option>
             <option value="TO_BE_SOLD">To Be Sold</option>
+            <option value="SOLD">Sold</option>
             <option value="WISHLIST">Wishlist</option>
           </select>
         </div>
@@ -3548,6 +3549,7 @@
           <option value="IN_POSSESSION">In Possession</option>
           <option value="ON_RENT">On Rent</option>
           <option value="TO_BE_SOLD">To Be Sold</option>
+          <option value="SOLD">Sold</option>
           <option value="WISHLIST">Wishlist</option>
         </select>
         <div class="field-error" data-error-for="status"></div>
@@ -7167,7 +7169,7 @@
 
     function populateBrandSelects() {
       const editing = state.editingCostumeId
-        ? clean((state.costumes.find(c => clean(c.id) === state.editingCostumeId) || {}).brand)
+        ? clean((findCostumeById(state.editingCostumeId) || {}).brand)
         : '';
       // Same treatment as the fandom selects above: the placeholder says what the
       // field is, and the "Manage…" option is dropped now that a button beside
@@ -7180,7 +7182,7 @@
 
     function populateFandomSelects() {
       const editing = state.editingCostumeId
-        ? clean((state.costumes.find(c => clean(c.id) === state.editingCostumeId) || {}).fandom)
+        ? clean((findCostumeById(state.editingCostumeId) || {}).fandom)
         : '';
       // THE PROMPT, not an empty string.
       //
@@ -12462,7 +12464,7 @@
     // doneEvent / donePhotoSession columns. All of them, plus `notes`, are in the
     // PUT whitelist.
     function openEditCostume(id) {
-      const costume = state.costumes.find(c => c.id === id);
+      const costume = findCostumeById(id);
       if (!costume) {
         showToast('That costume is no longer loaded — refresh and try again.', 'error');
         return;
